@@ -29,6 +29,8 @@ public class MainActivity extends AppCompatActivity implements LoginHost, Househ
     private NavigationRailView railNavigation;
     private boolean railMode;
     private int checkedTab = R.id.app_today;
+    private static final String PROCESS_TOKEN = java.util.UUID.randomUUID().toString();
+    private static boolean introSeenThisProcess;
     private boolean introShowing;
     private long introStarted;
     private AppIntroView intro;
@@ -38,11 +40,18 @@ public class MainActivity extends AppCompatActivity implements LoginHost, Househ
         boolean restore = container.sessions.isLoggedIn() || getLastCustomNonConfigurationInstance() != null;
         super.onCreate(restore ? savedInstanceState : null);
         setContentView(R.layout.app_activity_main);
-        introShowing = savedInstanceState == null || !savedInstanceState.getBoolean("app.intro.finished", false);
-        boolean introSeen = getSharedPreferences("civa_intro", MODE_PRIVATE).getBoolean("seen", false);
-        if (!edu.xjtlu.civa.core.ui.Motion.enabled() || introSeen) introShowing = false;
-        introStarted = savedInstanceState == null ? android.os.SystemClock.elapsedRealtime() : savedInstanceState.getLong("app.intro.started", android.os.SystemClock.elapsedRealtime());
-        if (android.os.SystemClock.elapsedRealtime() - introStarted >= AppIntroView.DURATION) introShowing = false;
+        boolean sameProcess = savedInstanceState != null
+                && PROCESS_TOKEN.equals(savedInstanceState.getString("app.intro.process"));
+        boolean introActiveInSameProcess = sameProcess
+                && !savedInstanceState.getBoolean("app.intro.finished", false);
+        introShowing = (!introSeenThisProcess || introActiveInSameProcess)
+                && edu.xjtlu.civa.core.ui.Motion.enabled();
+        if (introShowing) introSeenThisProcess = true;
+        long now = android.os.SystemClock.elapsedRealtime();
+        introStarted = sameProcess
+                ? savedInstanceState.getLong("app.intro.started", now)
+                : now;
+        if (introShowing && now - introStarted >= AppIntroView.DURATION) introShowing = false;
         findViewById(android.R.id.content).setTag(edu.xjtlu.civa.core.ui.R.id.civa_intro_blocked, introShowing);
         CivaWindow.apply(this);
         navigator = new AppNavigator(getSupportFragmentManager(), container.sessions);
@@ -58,7 +67,7 @@ public class MainActivity extends AppCompatActivity implements LoginHost, Househ
         }, false);
         updateChrome(getSupportFragmentManager().findFragmentById(R.id.app_content));
         if (introShowing) {
-            intro = new AppIntroView(this, introStarted, savedInstanceState != null && savedInstanceState.getBoolean("app.intro.voiced", false), this::finishIntro);
+            intro = new AppIntroView(this, introStarted, sameProcess && savedInstanceState.getBoolean("app.intro.voiced", false), this::finishIntro);
             intro.setClickable(true);
             intro.setOnClickListener(ignored -> finishIntro());
             ((android.widget.FrameLayout)findViewById(R.id.app_root)).addView(intro, new android.widget.FrameLayout.LayoutParams(-1,-1));
@@ -68,7 +77,7 @@ public class MainActivity extends AppCompatActivity implements LoginHost, Househ
     private void finishIntro() {
         if (!introShowing) return;
         introShowing = false;
-        getSharedPreferences("civa_intro", MODE_PRIVATE).edit().putBoolean("seen", true).apply();
+        introSeenThisProcess = true;
         if (intro != null) {
             final android.view.View fading = intro;
             final android.view.ViewGroup parent = (android.view.ViewGroup) fading.getParent();
@@ -153,7 +162,7 @@ public class MainActivity extends AppCompatActivity implements LoginHost, Househ
         var bars=androidx.core.view.WindowCompat.getInsetsController(getWindow(),getWindow().getDecorView());
         bars.setAppearanceLightStatusBars(!auth && !introShowing); bars.setAppearanceLightNavigationBars(!introShowing);
     }
-    @Override protected void onSaveInstanceState(Bundle state) { state.putInt("app.tab", checkedTab); state.putBoolean("app.intro.finished",!introShowing); state.putLong("app.intro.started", intro == null ? introStarted : android.os.SystemClock.elapsedRealtime() - intro.playbackMillis()); state.putBoolean("app.intro.voiced", intro != null && intro.hasVoiced()); super.onSaveInstanceState(state); }
+    @Override protected void onSaveInstanceState(Bundle state) { state.putInt("app.tab", checkedTab); state.putString("app.intro.process", PROCESS_TOKEN); state.putBoolean("app.intro.finished",!introShowing); state.putLong("app.intro.started", intro == null ? introStarted : android.os.SystemClock.elapsedRealtime() - intro.playbackMillis()); state.putBoolean("app.intro.voiced", intro != null && intro.hasVoiced()); super.onSaveInstanceState(state); }
 
     @Override public Object onRetainCustomNonConfigurationInstance() { return Boolean.TRUE; }
 
