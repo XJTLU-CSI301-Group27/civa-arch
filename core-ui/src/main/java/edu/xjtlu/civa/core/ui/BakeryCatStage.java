@@ -26,7 +26,7 @@ public final class BakeryCatStage extends FrameLayout {
 
     public BakeryCatStage(Context context, AttributeSet attributes) {
         super(context, attributes);
-        shadow = new ContactShadow(context); shadow.setAlpha(.55f); shadow.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        shadow = new ContactShadow(context); shadow.setLayerType(View.LAYER_TYPE_SOFTWARE, null); shadow.setAlpha(.55f); shadow.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         addView(shadow, new LayoutParams(1, 1));
         bubble = new TextView(context); bubble.setId(R.id.civa_cat_meow_bubble);
         bubble.setText(R.string.civa_cat_meow); bubble.setTextSize(16); bubble.setGravity(Gravity.CENTER);
